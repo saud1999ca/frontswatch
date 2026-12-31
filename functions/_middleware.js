@@ -19,7 +19,8 @@ async function signedIn(req, pin) {
 }
 
 // Runs once per server instance, not on every tap.
-let tables = null;
+// Only a flag is shared: a promise made in one request can't be awaited in another.
+let tables = false;
 const setup = db => db.batch([
   db.prepare('CREATE TABLE IF NOT EXISTS log(id TEXT PRIMARY KEY, m TEXT NOT NULL, s INTEGER NOT NULL, t INTEGER NOT NULL)'),
   db.prepare('CREATE TABLE IF NOT EXISTS tries(ip TEXT NOT NULL, t INTEGER NOT NULL)'),
@@ -30,7 +31,7 @@ const digits = x => x.trim().replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x660).r
 export async function onRequest({ request, env, next }) {
   const url = new URL(request.url), now = Date.now(), pin = String(env.PIN || '');
   if (!env.DB || pin.length < 6) return page('<p>الموقع باقي له إعداد في Cloudflare: ‏DB و PIN</p>', 503);
-  await (tables ||= setup(env.DB).catch(e => { tables = null; throw e; }));
+  if (!tables) { await setup(env.DB); tables = true; }
 
   if (url.pathname === '/login' && request.method === 'POST') {
     const ip = request.headers.get('cf-connecting-ip') || '-';
