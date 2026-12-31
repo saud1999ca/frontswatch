@@ -1,20 +1,113 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AMER | عامر لتأجير المعدات</title>
-<meta name="description" content="الشركة العربية لتأجير الآلات والمعدات — قريباً / Arabian Machinery & Equipment Rental Co. — coming soon">
+<title>سجل أدويتي</title>
+<meta name="claude:search" content="Arabic medicine log. Each medicine has a photo and two large buttons, taken or not taken, and the time is saved automatically. Shows when each one was last taken, warns before a second entry on the same day, and keeps a daily history that can be copied for a doctor.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap">
 <style>
-:root{--bg:#f6f4ef;--fg:#1d1d1b;--acc:#c8860a}
-@media(prefers-color-scheme:dark){:root{--bg:#141414;--fg:#f2efe8}}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--fg);font-family:system-ui,"Segoe UI",Tahoma,sans-serif;text-align:center;padding:24px}
-h1{font-size:clamp(26px,6vw,44px);margin:0 0 8px}h2{font-size:clamp(16px,3.5vw,22px);font-weight:500;margin:0 0 28px;opacity:.75;direction:ltr}
-p{display:inline-block;border:2px solid var(--acc);color:var(--acc);padding:8px 22px;border-radius:99px;margin:0;font-weight:600}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1430);--ink:light-dark(#111a3a,#f1f3ff);--soft:light-dark(#525b7c,#b4bcdf);--line:light-dark(#cdd3e6,#354072);--blue:light-dark(#1b3fc4,#1b3fc4);--done:light-dark(#dfe7ff,#1d2b66);--warn:light-dark(#ffe9d6,#50290c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.55 "IBM Plex Sans Arabic",Tahoma,sans-serif;overflow-x:clip}
+button{font:inherit;font-weight:700;min-height:56px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 14px;cursor:pointer}
+button:disabled{opacity:.45}button:focus-visible{outline:4px solid #ff8a1f;outline-offset:2px}
+.p{background:var(--blue);border-color:var(--blue);color:#fff}
+main,.in{max-width:1080px;margin:auto;padding-inline:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body><main>
-<h1>عامر · AMER</h1>
-<h2>Arabian Machinery Equipment Rental Co.</h2>
-<p>قريباً · Coming soon</p>
-</main></body></html>
+<body>
+<style>
+header{background:var(--blue);color:#fff;padding:18px 0}h1{font-size:34px;line-height:1.2;margin:0}header p{margin:4px 0 14px}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:420px}nav button{background:transparent;color:#fff;border-color:#fff}nav [aria-pressed=true]{background:#fff;color:#1b3fc4}
+#msg{background:var(--warn);padding:12px 16px;font-weight:600;text-align:center}
+</style>
+<header><div class="in"><h1>سجل أدويتي</h1><p id="day"></p>
+<nav><button id="b1" aria-pressed="true">اليوم</button><button id="b2" aria-pressed="false">السجل</button></nav></div></header>
+<div id="msg" role="status">جاري فتح السجل…</div>
+<style>
+h2{font-size:24px;margin:26px 0 10px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px}
+.c{border:2px solid var(--line);border-radius:16px;padding:12px}.c.t{background:var(--done);border-color:var(--blue)}
+.h{display:flex;gap:12px;align-items:center}.h img{width:104px;height:104px;object-fit:contain;background:#fff;border-radius:10px;flex:none}
+h3{margin:0;font-size:22px;line-height:1.3}.h small{display:block;font-size:15px;color:var(--soft)}
+.s{margin:10px 0;font-weight:600}.a{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.q{background:var(--warn);border-radius:12px;padding:12px;margin-top:8px}.q p{margin:0 0 8px;font-weight:600}
+</style>
+<main id="v1"></main>
+<style>
+#v2 .r{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:8px 0}.r b{flex:1}.r span{white-space:nowrap}.r button{min-height:44px;font-size:15px;padding:4px 10px}.no{color:var(--soft)}
+#cp{margin-top:18px}
+footer{padding:26px 0 110px;color:var(--soft);font-size:16px}
+#toast{position:fixed;inset:auto 12px 12px;max-width:520px;margin:auto;background:#111a3a;color:#fff;border:2px solid #fff;border-radius:14px;padding:10px 14px;display:flex;align-items:center;gap:10px}#toast span{flex:1;font-weight:600}
+</style>
+<main id="v2" hidden><button id="cp">نسخ السجل للطبيب</button><div id="list"></div></main>
+<footer><div class="in">الإسعاف 997 · استشارة وزارة الصحة 937</div></footer>
+<div id="toast" role="status" hidden><span></span><button id="undo">تراجع</button></div>
+<script src="api.js"></script>
+<script>
+{
+const M=[
+['أدوية',[['tramadol','ترامادول','Tramadol L.P. 200 mg'],['lyrica','ليريكا','Lyrica 150 mg'],['zonam','زونام','Zonam 3 mg'],['faverin','فافرين','Faverin 100 mg'],['propranolol','بروبرانولول','Propranolol 80 mg'],['xatral','زاترال','Xatral XL 10 mg'],['zerio','زيريو','تادالافيل 5 mg'],['agout','أجوت','Agout 80 mg'],['nexium','نكسيوم','Nexium 40 mg'],['destamin','ديستامين','ديسلوراتادين 5 mg'],['cortrief','كورتريف بخاخ أنف','Cortrief 64 mcg'],['uralyt','يورالايت حبيبات','Uralyt-U']]],
+['مكملات وماء',[['multivitamin','ملتي فيتامين','O.N.E. Multivitamin'],['omega','أوميغا','Omega 800'],['triflex','تراي فلكس','TriFlex'],['ginkgo','جنكة','Ginkgo Biloba 120 mg'],['ginseng','جنسنج أحمر','Korean Red Ginseng'],['redoxon','ريدوكسون فيتامين ج','Redoxon 1000 mg'],['hydralyte','هيدرالايت','Hydralyte'],['water','ماء','نوفا']]]];
+const $=i=>document.getElementById(i),L='ar-u-ca-gregory-nu-latn',name={};
+const tm=t=>new Date(t).toLocaleTimeString(L,{hour:'numeric',minute:'2-digit'});
+const key=t=>new Date(t).toDateString();
+const dayName=t=>{const n=new Date,y=new Date;y.setDate(y.getDate()-1);return key(t)===key(n)?'اليوم':key(t)===key(y)?'أمس':new Date(t).toLocaleDateString(L,{weekday:'long',day:'numeric',month:'long',year:'numeric'})};
+let db=null,log=[],ready=false,last=null,timer,busy=false;
+$('v1').innerHTML=M.map(([g,a])=>`<h2>${g}</h2><div class="g">`+a.map(([id,n,e])=>{name[id]=n;const w=id==='water';return `<section class="c" id="c-${id}"><div class="h"><img src="img/${id}.jpg" alt=""><div><h3>${n}</h3><small dir="auto">${e}</small></div></div><p class="s"></p><div class="a"><button class="p" data-m="${id}" data-s="1" disabled>${w?'شربت':'أخذته'}</button><button data-m="${id}" data-s="0" disabled>${w?'ما شربت':'ما أخذته'}</button></div><div class="q" hidden><p></p><div class="a"><button data-m="${id}" data-s="2">نعم، مرة ثانية</button><button class="p" data-x="${id}">لا</button></div></div></section>`}).join('')+'</div>').join('');
+const say=t=>{$('msg').hidden=!t;$('msg').textContent=t||''};
+function draw(){
+ $('day').textContent=new Date().toLocaleDateString(L,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+ for(const id in name){
+  const c=$('c-'+id),mine=log.filter(e=>e.m===id),tk=mine.filter(e=>e.s===1),td=tk.filter(e=>key(e.t)===key(Date.now())),no=mine[0]&&mine[0].s===0&&key(mine[0].t)===key(Date.now())?mine[0]:null;
+  c.classList.toggle('t',!!td.length);
+  const w=id==='water',v=w?'شربت':'أخذته';
+  c.querySelector('.s').textContent=!ready?'…':(no?(w?'ما شربت':'ما أخذته')+' (سجلته '+tm(no.t)+'). ':'')+(td.length?`${v} اليوم ${td.length>1?td.length+' مرات، آخرها ':''}${tm(td[0].t)}`:tk.length?`آخر مرة: ${dayName(tk[0].t)} ${tm(tk[0].t)}`:no?'':'ما انسجل من قبل');
+  c.querySelectorAll('.h~.a button').forEach(b=>b.disabled=!ready||busy);
+ }
+ let d='',h='';
+ for(const e of log){const k=key(e.t);if(k!==d){d=k;h+=`<h2>${dayName(e.t)}</h2>`}
+  h+=`<div class="r"><b>${name[e.m]}</b><span class="${e.s?'':'no'}">${e.s?(e.m==='water'?'شربت':'أخذته'):(e.m==='water'?'ما شربت':'ما أخذته')} ${tm(e.t)}</span><button data-d="${e.id.replace(/[^\w-]/g,'')}">حذف</button></div>`}
+ $('list').innerHTML=h||'<p>السجل فاضي. ارجع لصفحة اليوم واضغط على أول دواء.</p>';
+}
+function toast(t,u){clearTimeout(timer);$('toast').hidden=false;$('toast').firstChild.textContent=t;$('undo').hidden=!u;timer=setTimeout(()=>$('toast').hidden=true,9000)}
+async function save(m,s){
+ if(busy)return;busy=true;$('c-'+m).querySelector('.q').hidden=true;draw();
+ const t=Date.now(),id=t+'-'+Math.random().toString(36).slice(2,7);
+ try{await db.doc('log/'+id).set({m,s,t});last=id;if(!log.some(e=>e.id===id))log=[{id,m,s,t},...log];toast(`انحفظ: ${name[m]}، ${s?(m==='water'?'شربت':'أخذته'):(m==='water'?'ما شربت':'ما أخذته')} ${tm(t)}`,true)}
+ catch(e){toast('ما تأكد الحفظ. شوف السجل قبل ما تضغط مرة ثانية.',false)}
+ busy=false;draw();
+}
+async function del(id){try{await db.doc('log/'+id).delete();log=log.filter(e=>e.id!==id);draw();toast('انحذف من السجل',false)}catch(e){toast('ما انحذف. تأكد من الإنترنت وجرب مرة ثانية.',false)}}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const {m,s,x,d}=b.dataset;
+ if(x)$('c-'+x).querySelector('.q').hidden=true;
+ else if(m){
+  if(s==='1'&&m!=='water'){const l=log.find(e=>e.m===m&&e.s===1);
+   if(l&&(key(l.t)===key(Date.now())||Date.now()-l.t<216e5)){const q=$('c-'+m).querySelector('.q');q.querySelector('p').textContent=`انتبه: مسجل أنك أخذته ${dayName(l.t)} ${tm(l.t)}. تسجل أنك أخذته مرة ثانية؟`;q.hidden=false;return}}
+  save(m,s==='0'?0:1)}
+ else if(d){if(b.dataset.ok)del(d);else{b.dataset.ok=1;b.textContent='أكد الحذف'}}
+});
+$('undo').onclick=()=>{if(last){del(last);last=null}};
+const show=n=>{$('v1').hidden=n!==1;$('v2').hidden=n!==2;$('b1').setAttribute('aria-pressed',n===1);$('b2').setAttribute('aria-pressed',n===2);scrollTo(0,0)};
+$('b1').onclick=()=>show(1);$('b2').onclick=()=>show(2);
+$('cp').onclick=async()=>{const x=[...log].reverse().map(e=>`${new Date(e.t).toLocaleDateString(L)} ${tm(e.t)} - ${name[e.m]}: ${e.s?'أخذه':'ما أخذه'}`).join('\n');try{await navigator.clipboard.writeText(x);toast('انتسخ السجل، الصقه في رسالة للطبيب',false)}catch(e){toast('ما انتسخ. جرب مرة ثانية.',false)}};
+draw();
+let cur=key(Date.now());setInterval(()=>{if(key(Date.now())!==cur){cur=key(Date.now());draw()}},30000);
+(async()=>{
+ const slow=setTimeout(()=>say('السجل ما فتح للحين. تأكد من الإنترنت، ولا تعتمد على الصفحة لين يفتح.'),10000);
+ try{db=await claude.use('db')}catch(e){}
+ if(!db){clearTimeout(slow);say('ما قدرت أفتح السجل. افتح الصفحة مرة ثانية.');return}
+ db.collection('log').orderBy('t','desc').limit(1000).onSnapshot(s=>{
+  if(!ready&&s.metadata&&s.metadata.fromCache)return;
+  clearTimeout(slow);ready=true;say('');
+  log=s.docs.map(d=>({id:d.id,...d.data()})).filter(e=>name[e.m]&&Number.isFinite(e.t));draw();
+ },()=>{clearTimeout(slow);ready=false;say('انقطع الاتصال بالسجل. افتح الصفحة مرة ثانية.');draw()});
+})();
+}
+</script>
+</body>
+</html>

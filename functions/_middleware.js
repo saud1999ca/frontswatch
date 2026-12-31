@@ -1,0 +1,59 @@
+// Everything on the site, pictures included, sits behind one passcode.
+// Needs in Cloudflare Pages: D1 binding "DB" and secret "PIN" (6 characters or more).
+const enc = new TextEncoder();
+const YEAR = 31536000;
+const head = { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow', 'referrer-policy': 'same-origin', 'x-frame-options': 'DENY' };
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...head, 'content-type': 'application/json' } });
+const page = (body, status) => new Response(`<!DOCTYPE html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>دخول</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1b3fc4;color:#fff;font:20px/1.6 Tahoma,sans-serif;padding:20px}form{width:min(340px,100%)}input,button{width:100%;box-sizing:border-box;font:inherit;min-height:60px;border-radius:12px;border:0;margin-top:12px;padding:8px 14px;text-align:center}button{background:#111a3a;color:#fff;font-weight:700}</style><body>${body}</body></html>`, { status, headers: { ...head, 'content-type': 'text/html; charset=utf-8' } });
+const login = (msg = '', status = 401) => page(`<form method="post" action="/login"><label for="pin">اكتب رمز الدخول</label><input id="pin" name="pin" type="password" autocomplete="current-password" required autofocus><button>دخول</button><p role="alert">${msg}</p></form>`, status);
+
+async function mac(pin, text) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(pin), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return [...new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(text)))].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+const same = (a, b) => { let d = a.length ^ b.length; for (let i = 0; i < b.length; i++) d |= (a.charCodeAt(i) || 0) ^ b.charCodeAt(i); return d === 0; };
+
+async function signedIn(req, pin) {
+  const m = /(?:^|;\s*)s=(\d+)\.([0-9a-f]{64})/.exec(req.headers.get('cookie') || '');
+  return !!m && Number(m[1]) > Date.now() && same(m[2], await mac(pin, 'session:' + m[1]));
+}
+
+export async function onRequest({ request, env, next }) {
+  const url = new URL(request.url), now = Date.now(), pin = String(env.PIN || '');
+  if (!env.DB || pin.length < 6) return page('<p>الموقع باقي له إعداد في Cloudflare: ‏DB و PIN</p>', 503);
+  await env.DB.batch([
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS log(id TEXT PRIMARY KEY, m TEXT NOT NULL, s INTEGER NOT NULL, t INTEGER NOT NULL)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS tries(ip TEXT NOT NULL, t INTEGER NOT NULL)'),
+  ]);
+
+  if (url.pathname === '/login' && request.method === 'POST') {
+    const ip = request.headers.get('cf-connecting-ip') || '-';
+    await env.DB.prepare('DELETE FROM tries WHERE t < ?').bind(now - 36e5).run();
+    const n = await env.DB.prepare('SELECT COUNT(*) a, COALESCE(SUM(ip = ?),0) b FROM tries').bind(ip).first();
+    if (n.b >= 8 || n.a >= 60) return login('محاولات كثيرة. جرب بعد ساعة.', 429);
+    const given = String((await request.formData()).get('pin') || '');
+    if (!same(await mac(pin, 'pin:' + given), await mac(pin, 'pin:' + pin))) {
+      await env.DB.prepare('INSERT INTO tries VALUES(?,?)').bind(ip, now).run();
+      return login('الرمز غلط');
+    }
+    const exp = now + YEAR * 1000;
+    return new Response(null, { status: 303, headers: { ...head, location: '/', 'set-cookie': `s=${exp}.${await mac(pin, 'session:' + exp)}; Path=/; Max-Age=${YEAR}; HttpOnly; Secure; SameSite=Lax` } });
+  }
+  if (!(await signedIn(request, pin))) return url.pathname.startsWith('/api/') ? json({ error: 'login' }, 401) : login();
+
+  if (url.pathname === '/api/log') {
+    if (request.method === 'GET') return json((await env.DB.prepare('SELECT id,m,s,t FROM log ORDER BY t DESC LIMIT 1000').all()).results);
+    let b; try { b = await request.json(); } catch { return json({ error: 'bad' }, 400); }
+    if (!b || !/^[\w-]{5,40}$/.test(b.id || '')) return json({ error: 'bad' }, 400);
+    if (request.method === 'DELETE') { await env.DB.prepare('DELETE FROM log WHERE id=?').bind(b.id).run(); return json({ ok: 1 }); }
+    if (request.method === 'POST' && /^[a-z]{2,20}$/.test(b.m || '') && (b.s === 0 || b.s === 1) && Number.isInteger(b.t)) {
+      await env.DB.prepare('INSERT OR IGNORE INTO log VALUES(?,?,?,?)').bind(b.id, b.m, b.s, b.t).run();
+      return json({ ok: 1 });
+    }
+    return json({ error: 'bad' }, 400);
+  }
+  const r = await next();
+  const res = new Response(r.body, r);
+  for (const k in head) res.headers.set(k, head[k]);
+  return res;
+}

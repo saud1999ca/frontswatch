@@ -1,3 +1,3 @@
-# Arabian Machinery & Equipment Rental Co.
+# Log site
 
-Static site. Cloudflare Pages build output directory: `site`.
+Cloudflare Pages, build output directory: `site`. Needs D1 binding `DB` and secret `PIN` (6+ characters).
