@@ -1,0 +1,93 @@
+{
+const M=[
+['أدوية',[['tramadol','ترامادول','Tramadol L.P. 200 mg'],['lyrica','ليريكا','Lyrica 150 mg'],['zonam','زونام','Zonam 3 mg'],['faverin','فافرين','Faverin 100 mg'],['propranolol','بروبرانولول','Propranolol 80 mg'],['xatral','زاترال','Xatral XL 10 mg'],['zerio','زيريو','تادالافيل 5 mg'],['agout','أجوت','Agout 80 mg'],['nexium','نكسيوم','Nexium 40 mg'],['destamin','ديستامين','ديسلوراتادين 5 mg'],['cortrief','كورتريف بخاخ أنف','Cortrief 64 mcg'],['uralyt','يورالايت حبيبات','Uralyt-U']]],
+['مكملات',[['multivitamin','ملتي فيتامين','O.N.E. Multivitamin'],['omega','أوميغا','Omega 800'],['triflex','تراي فلكس','TriFlex'],['ginkgo','جنكة','Ginkgo Biloba 120 mg'],['ginseng','جنسنج أحمر','Korean Red Ginseng'],['redoxon','ريدوكسون فيتامين ج','Redoxon 1000 mg'],['hydralyte','هيدرالايت','Hydralyte']]],
+['ماء',[['water','ماء','نوفا']]]];
+const $=i=>document.getElementById(i),L='ar-u-ca-gregory-nu-latn',name={},ask={},bad={};
+const OK='<svg viewBox="0 0 24 24"><path d="M5 13l4.5 4.5L19 7"/></svg>';
+const tm=t=>new Date(t).toLocaleTimeString(L,{hour:'numeric',minute:'2-digit'}),key=t=>new Date(t).toDateString(),today=t=>key(t)===key(Date.now());
+const full=t=>new Date(t).toLocaleDateString(L,{weekday:'long',day:'numeric',month:'long'});
+const dayName=t=>{const y=new Date;y.setDate(y.getDate()-1);return today(t)?'اليوم':key(t)===key(y)?'أمس':full(t)};
+let log=[],ready=false,timer;
+
+/* Server: writes go one at a time, in order, and are retried with the same id, so a retry never doubles an entry. */
+let queue=Promise.resolve(),pending=0,ver=0;
+async function call(method,body,ms=10000){
+ const r=await fetch('/api/log',{method,headers:{'content-type':'application/json'},body:body&&JSON.stringify(body),keepalive:!!body,signal:AbortSignal.timeout(ms)});
+ if(r.status===401){location.reload();throw Error('login')}
+ if(!r.ok)throw Error(r.status);return r.json();
+}
+function send(method,body){
+ pending++;ver++;
+ const p=queue.then(async()=>{for(let i=0;;i++)try{return await call(method,body)}catch(e){if(i===2)throw e;await new Promise(r=>setTimeout(r,700*(i+1)))}});
+ queue=p.catch(()=>{}).then(()=>{pending--;ver++;if(!pending)pull()});
+ return p;
+}
+async function pull(){
+ if(pending)return;const v=ver;
+ try{const rows=await call('GET');if(v!==ver)return;
+  log=rows.filter(e=>name[e.m]&&Number.isFinite(e.t));ready=true;say('');draw()}
+ catch(e){if(v!==ver)return;ready=false;say('ما قدرت أفتح السجل. تأكد من الإنترنت، وبحاول مرة ثانية.');draw()}
+}
+
+for(const [,a] of M)for(const [id,n] of a)name[id]=n;
+$('cards').innerHTML=M.map(([g,a],i)=>`<h2 id="g${i}">${g}</h2><div class="g">`+a.map(([id,n,e])=>`<section class="c" id="c-${id}"><div class="h"><img src="img/${id}.jpg?2" alt="" width="92" height="92"><div><h3>${n}</h3><small dir="auto">${e}</small><p class="s"></p></div></div><div class="b"></div></section>`).join('')+'</div>').join('');
+const say=t=>{$('msg').hidden=!t;$('msg').textContent=t};
+const btn=(m,act,cls,txt)=>`<button class="${cls}" data-m="${m}" data-a="${act}"${ready?'':' disabled'}>${txt}</button>`;
+function card(id){
+ const c=$('c-'+id),w=id==='water',mine=log.filter(e=>e.m===id),tk=mine.filter(e=>e.s),td=tk.filter(e=>today(e.t)),last=mine[0]&&today(mine[0].t)?mine[0]:null;
+ const st=!ready?'':td.length&&!w?'t':last&&!last.s?'f':'';
+ c.className='c '+st;
+ let s='',b;
+ if(ready)s=td.length>1||(w&&td.length)?`اليوم ${td.length===1?'مرة وحدة':td.length===2?'مرتين':td.length+(td.length<11?' مرات':' مرة')}، آخرها ${tm(td[0].t)}`:st==='t'?(last&&!last.s?`وسجلت "ما أخذته" ${tm(last.t)}`:''):tk[0]?`آخر مرة ${dayName(tk[0].t)} ${tm(tk[0].t)}`:'ما انسجل من قبل';
+ if(ask[id])b=`<p class="ask">مسجل أنك أخذته ${dayName(tk[0].t)} ${tm(tk[0].t)}. أخذته مرة ثانية؟</p><div class="a">${btn(id,'yes','x','نعم، مرة ثانية')}${btn(id,'cancel','y','لا')}</div>`;
+ else if(st==='t')b=`<div class="a"><div class="done">${OK}أخذته ${tm(td[0].t)}</div>${btn(id,'undo','x','تراجع')}${btn(id,'take','x','جرعة ثانية')}</div>`;
+ else if(st==='f')b=`<div class="a"><div class="done">${w?'ما شربت':'ما أخذته'} ${tm(last.t)}</div>${btn(id,'undo','x','تراجع')}${btn(id,'take','y',w?'شربت':'أخذته')}</div>`;
+ else b=`<div class="a">${btn(id,'take','y',OK+(w?'شربت':'أخذته'))}${w&&td.length?btn(id,'undo','x','تراجع'):btn(id,'skip','x',w?'ما شربت':'ما أخذته')}</div>`;
+ if(bad[id])b+=`<p class="err" role="alert">${bad[id]}</p>`;
+ c.querySelector('.s').textContent=s;
+ const box=c.querySelector('.b');if(box.dataset.h!==b){box.innerHTML=b;box.dataset.h=b}
+}
+function head(){
+ $('day').textContent=full(Date.now());
+ $('n').firstChild.textContent=ready?new Set(log.filter(e=>e.s&&e.m!=='water'&&today(e.t)).map(e=>e.m)).size:'–';
+}
+function list(){
+ let d='',h='';
+ for(const e of log){const k=key(e.t),w=e.m==='water';if(k!==d){h+=(d?'</div>':'')+`<h2>${dayName(e.t)}</h2><div class="d">`;d=k}
+  h+=`<div class="r${e.s?'':' o'}"><i></i><b>${name[e.m]}</b><time>${e.s?(w?'شربت':'أخذته'):(w?'ما شربت':'ما أخذته')} ${tm(e.t)}</time><button data-d="${e.id.replace(/[^\w-]/g,'')}">حذف</button></div>`}
+ $('list').innerHTML=h?h+'</div>':'<h2>السجل فاضي</h2><p>اضغط على أول دواء من صفحة اليوم.</p>';
+}
+function draw(){head();for(const id in name)card(id);if(!$('v2').hidden)list()}
+function toast(t){clearTimeout(timer);$('toast').textContent=t;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,5000)}
+
+function add(m,s){
+ const t=Date.now(),e={id:t+'-'+Math.random().toString(36).slice(2,8),m,s,t};
+ log=[e,...log];delete ask[m];delete bad[m];card(m);head();
+ send('POST',e).catch(()=>{log=log.filter(x=>x.id!==e.id);bad[m]=`ما انحفظ تسجيل ${tm(t)}. تأكد من الإنترنت وشوف السجل قبل ما تضغط مرة ثانية.`;draw()});
+}
+function del(id){
+ const e=log.find(x=>x.id===id);if(!e)return;
+ log=log.filter(x=>x.id!==id);delete bad[e.m];draw();
+ send('DELETE',{id}).catch(()=>{if(!log.some(x=>x.id===id))log=[...log,e].sort((a,b)=>b.t-a.t);draw();toast('ما انحذف. تأكد من الإنترنت وجرب مرة ثانية.')});
+}
+let lock={};
+document.addEventListener('click',ev=>{
+ const b=ev.target.closest('button');if(!b)return;const {m,a,d}=b.dataset;
+ if(d){if(b.dataset.ok)del(d);else{b.dataset.ok=1;b.textContent='أكد الحذف'}return}
+ if(!m||!ready)return;
+ if(Date.now()-(lock[m]||0)<450)return;lock[m]=Date.now(); /* a shaky double tap counts once */
+ if(a==='cancel'){delete ask[m];card(m)}
+ else if(a==='undo'){const e=log.find(x=>x.m===m);if(e)del(e.id)}
+ else if(a==='skip')add(m,0);
+ else if(a==='yes')add(m,1);
+ else{const l=log.find(x=>x.m===m&&x.s);if(m!=='water'&&l&&(today(l.t)||Date.now()-l.t<216e5)){ask[m]=1;card(m)}else add(m,1)}
+});
+const show=n=>{$('v1').hidden=n!==1;$('v2').hidden=n!==2;$('b1').setAttribute('aria-pressed',n===1);$('b2').setAttribute('aria-pressed',n===2);if(n===2)list();scrollTo(0,0)};
+$('b1').onclick=()=>show(1);$('b2').onclick=()=>show(2);
+$('cp').onclick=async()=>{const x=[...log].reverse().map(e=>`${new Date(e.t).toLocaleDateString(L)} ${tm(e.t)} - ${name[e.m]}: ${e.s?'أخذه':'ما أخذه'}`).join('\n');try{await navigator.clipboard.writeText(x);toast('انتسخ السجل. الصقه في رسالة للطبيب.')}catch(e){toast('ما انتسخ. جرب مرة ثانية.')}};
+draw();pull();
+let cur=key(Date.now());
+setInterval(()=>{if(key(Date.now())!==cur){cur=key(Date.now());draw()}if(!document.hidden)pull()},20000);
+document.addEventListener('visibilitychange',()=>document.hidden||pull());
+}

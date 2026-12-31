@@ -4,8 +4,8 @@ const enc = new TextEncoder();
 const YEAR = 31536000;
 const head = { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow', 'referrer-policy': 'same-origin', 'x-frame-options': 'DENY' };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...head, 'content-type': 'application/json' } });
-const page = (body, status) => new Response(`<!DOCTYPE html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>دخول</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1b3fc4;color:#fff;font:20px/1.6 Tahoma,sans-serif;padding:20px}form{width:min(340px,100%)}input,button{width:100%;box-sizing:border-box;font:inherit;min-height:60px;border-radius:12px;border:0;margin-top:12px;padding:8px 14px;text-align:center}button{background:#111a3a;color:#fff;font-weight:700}</style><body>${body}</body></html>`, { status, headers: { ...head, 'content-type': 'text/html; charset=utf-8' } });
-const login = (msg = '', status = 401) => page(`<form method="post" action="/login"><label for="pin">اكتب رمز الدخول</label><input id="pin" name="pin" type="password" autocomplete="current-password" required autofocus><button>دخول</button><p role="alert">${msg}</p></form>`, status);
+const page = (body, status) => new Response(`<!DOCTYPE html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>دخول</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b4a57;color:#0c2b32;font:18px/1.6 Tahoma,sans-serif;padding:20px}form,body>p{width:min(360px,100%);background:#fff;border-radius:26px;padding:28px 22px;text-align:center}h1{margin:0 0 4px;font-size:27px}input,button{width:100%;font:inherit;min-height:60px;border-radius:16px;margin-top:14px;padding:8px 14px;text-align:center}input{border:2px solid #b9cfd0;font-size:24px}button{border:0;background:#0b7285;color:#fff;font-weight:700;font-size:20px}[role=alert]{color:#b3261e;font-weight:700;margin:12px 0 0}</style><body>${body}</body></html>`, { status, headers: { ...head, 'content-type': 'text/html; charset=utf-8' } });
+const login = (msg = '', status = 401) => page(`<form method="post" action="/login"><h1>سجل أدويتي</h1><label for="pin">اكتب رمز الدخول</label><input id="pin" name="pin" type="password" autocomplete="current-password" required autofocus><button>دخول</button><p role="alert">${msg}</p></form>`, status);
 
 async function mac(pin, text) {
   const k = await crypto.subtle.importKey('raw', enc.encode(pin), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -18,13 +18,19 @@ async function signedIn(req, pin) {
   return !!m && Number(m[1]) > Date.now() && same(m[2], await mac(pin, 'session:' + m[1]));
 }
 
+// Runs once per server instance, not on every tap.
+let tables = null;
+const setup = db => db.batch([
+  db.prepare('CREATE TABLE IF NOT EXISTS log(id TEXT PRIMARY KEY, m TEXT NOT NULL, s INTEGER NOT NULL, t INTEGER NOT NULL)'),
+  db.prepare('CREATE TABLE IF NOT EXISTS tries(ip TEXT NOT NULL, t INTEGER NOT NULL)'),
+]);
+// Arabic and Persian digits count as the same digits.
+const digits = x => x.trim().replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, c => c.charCodeAt(0) - 0x6f0);
+
 export async function onRequest({ request, env, next }) {
   const url = new URL(request.url), now = Date.now(), pin = String(env.PIN || '');
   if (!env.DB || pin.length < 6) return page('<p>الموقع باقي له إعداد في Cloudflare: ‏DB و PIN</p>', 503);
-  await env.DB.batch([
-    env.DB.prepare('CREATE TABLE IF NOT EXISTS log(id TEXT PRIMARY KEY, m TEXT NOT NULL, s INTEGER NOT NULL, t INTEGER NOT NULL)'),
-    env.DB.prepare('CREATE TABLE IF NOT EXISTS tries(ip TEXT NOT NULL, t INTEGER NOT NULL)'),
-  ]);
+  await (tables ||= setup(env.DB).catch(e => { tables = null; throw e; }));
 
   if (url.pathname === '/login' && request.method === 'POST') {
     const ip = request.headers.get('cf-connecting-ip') || '-';
@@ -32,7 +38,7 @@ export async function onRequest({ request, env, next }) {
     const n = await env.DB.prepare('SELECT COUNT(*) a, COALESCE(SUM(ip = ?),0) b FROM tries').bind(ip).first();
     if (n.b >= 8 || n.a >= 60) return login('محاولات كثيرة. جرب بعد ساعة.', 429);
     const given = String((await request.formData()).get('pin') || '');
-    if (!same(await mac(pin, 'pin:' + given), await mac(pin, 'pin:' + pin))) {
+    if (!same(await mac(pin, 'pin:' + digits(given)), await mac(pin, 'pin:' + digits(pin)))) {
       await env.DB.prepare('INSERT INTO tries VALUES(?,?)').bind(ip, now).run();
       return login('الرمز غلط');
     }
@@ -55,5 +61,6 @@ export async function onRequest({ request, env, next }) {
   const r = await next();
   const res = new Response(r.body, r);
   for (const k in head) res.headers.set(k, head[k]);
+  if (url.pathname.startsWith('/img/')) res.headers.set('cache-control', 'private, max-age=2592000');
   return res;
 }
