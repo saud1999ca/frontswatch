@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b4a57">
 <title>سجل أدويتي</title>
+<script>/* display choices, kept on this phone only */
+var look={v:'cards',z:'2',h:'2',c:'auto'};try{Object.assign(look,JSON.parse(localStorage.look||'{}'))}catch(e){}
+function applyLook(){for(var k in look)document.documentElement.dataset[k]=look[k]}applyLook()</script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap">
 <style>
@@ -55,11 +58,27 @@ footer{text-align:center;color:var(--soft);font-size:15px;margin-top:26px}
 nav{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:8px 16px calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:10px;z-index:2}
 nav button{flex:1;max-width:260px;min-height:56px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--soft)}nav [aria-pressed=true]{background:var(--deep);color:#fff}
 #toast{position:fixed;inset:auto 16px 92px;max-width:480px;margin:auto;background:#0c2b32;color:#fff;border-radius:16px;padding:14px 18px;font-weight:600;box-shadow:0 8px 24px #0006;z-index:3}
+/* display choices */
+[data-c=light]{color-scheme:light}[data-c=dark]{color-scheme:dark}
+:root{--im:92px;--bh:58px}[data-h="1"]{--im:62px;--bh:46px}[data-h="3"]{--im:132px;--bh:80px}
+[data-z="1"] :is(#cards,#list){zoom:.85}[data-z="3"] :is(#cards,#list){zoom:1.2}[data-z="4"] :is(#cards,#list){zoom:1.4}
+.h img,.ph{width:min(var(--im),36%);height:var(--im)}.a button{min-height:var(--bh)}.c:is(.t,.f) .a{flex-wrap:wrap}.c:is(.t,.f) .a button{min-height:max(44px,calc(var(--bh) - 8px))}
+[data-v=squares] .g{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+[data-v=squares] .c{display:flex;flex-direction:column;padding:10px}[data-v=squares] .h{flex-direction:column;text-align:center;gap:6px;flex:1}
+[data-v=squares] .h img,[data-v=squares] .ph{width:100%;height:calc(var(--im) + 14px)}[data-v=squares] h3{font-size:18px}[data-v=squares] .h small{text-align:center}[data-v=squares] .s{font-size:13px}
+[data-v=squares] #cards .a{flex-direction:column;gap:6px;flex-wrap:nowrap!important}[data-v=squares] #cards .a button{flex:none!important;width:100%;font-size:16px}[data-v=squares] #cards .done{justify-content:center;font-size:15px;flex:none}
+[data-v=rows] .g{gap:6px}[data-v=rows] .c{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;padding:8px;border-radius:16px}
+[data-v=rows] .h{flex:1 1 168px;gap:10px}[data-v=rows] .h img,[data-v=rows] .ph{width:calc(var(--im)*.62);height:calc(var(--im)*.62);max-width:30%;padding:2px;border-radius:10px}[data-v=rows] h3{font-size:17px}[data-v=rows] .h small,[data-v=rows] .s{font-size:12px;margin:0}
+[data-v=rows] #cards .a{margin:0;gap:6px}[data-v=rows] #cards .a button{font-size:14px;padding:4px 9px;min-height:max(44px,calc(var(--bh) - 12px));flex:none}[data-v=rows] #cards .a svg{display:none}
+[data-v=rows] #cards :is(.t,.f,.q) .b,[data-v=rows] #cards .b:has(.rm,.err){flex:1 0 100%;margin-top:6px}[data-v=rows] #cards .b:has(.rm) .a:not(:has(.done)) button{flex:1}
+#shape{display:flex;align-items:center;gap:6px;background:#ffffff24;color:#fff;min-height:44px;padding:6px 14px;margin-top:10px;font-size:15px}
+#look p{margin:10px 0 4px;font-weight:600}#look .k{margin:0}#look .k span{font-size:15px;padding:4px}#look .a{position:sticky;bottom:-20px;background:var(--card);padding:10px 0}
+#look{margin-bottom:12px;max-height:78vh}#look h2{font-size:20px;margin:0}#look .k span{min-height:44px}#look::backdrop{background:#04161a55}
 @media (prefers-reduced-motion:reduce){button:active{transform:none}}
 </style>
 </head>
 <body>
-<header><div class="w"><div><h1>سجل أدويتي</h1><p id="day"></p></div><div id="n"><b>–</b>أخذتها اليوم</div></div></header>
+<header><div class="w"><div><h1>سجل أدويتي</h1><p id="day"></p><button id="shape"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg>الشكل</button></div><div id="n"><b>–</b>أخذتها اليوم</div></div></header>
 <main class="w top" id="v1"><div id="msg" role="status">جاري فتح السجل…</div><div id="jump"><a href="#g0">أدوية</a><a href="#g1">مكملات</a><a href="#g2">ماء</a></div><button id="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>إضافة دواء جديد</button><div id="cards"></div></main>
 <main class="w top" id="v2" hidden><button id="cp">نسخ السجل للطبيب</button><div id="list"></div></main>
 <footer>الإسعاف 997 · استشارة وزارة الصحة 937</footer>
@@ -72,6 +91,7 @@ nav button{flex:1;max-width:260px;min-height:56px;display:flex;align-items:cente
 <p class="tip">قبل ما ياخذه، اسأل الصيدلي أو 937 هل يتعارض مع باقي أدويته.</p>
 <p class="err" id="fe" role="alert" hidden></p>
 <div class="a"><button class="y" id="ok">إضافة</button><button class="x" id="no" type="button">إلغاء</button></div></form></dialog>
+<dialog id="look" aria-labelledby="lt"><h2 id="lt">شكل القائمة</h2><p>العرض</p><div class="k"><label><input type="radio" name="v" value="cards"><span>بطاقات</span></label><label><input type="radio" name="v" value="squares"><span>مربعات</span></label><label><input type="radio" name="v" value="rows"><span>قائمة</span></label></div><p>الحجم</p><div class="k"><label><input type="radio" name="z" value="1"><span>صغير</span></label><label><input type="radio" name="z" value="2"><span>وسط</span></label><label><input type="radio" name="z" value="3"><span>كبير</span></label><label><input type="radio" name="z" value="4"><span>أكبر</span></label></div><p>الطول</p><div class="k"><label><input type="radio" name="h" value="1"><span>قصير</span></label><label><input type="radio" name="h" value="2"><span>عادي</span></label><label><input type="radio" name="h" value="3"><span>طويل</span></label></div><p>اللون</p><div class="k"><label><input type="radio" name="c" value="auto"><span>تلقائي</span></label><label><input type="radio" name="c" value="light"><span>فاتح</span></label><label><input type="radio" name="c" value="dark"><span>غامق</span></label></div><div class="a"><button class="y" id="ld">تم</button><button class="x" id="lr">رجّع الأصلي</button></div></dialog>
 <div id="toast" role="status" hidden></div>
 <script src="app.js"></script>
 </body>

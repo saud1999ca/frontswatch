@@ -45,7 +45,7 @@ const btn=(m,act,cls,txt)=>`<button class="${cls}" data-m="${m}" data-a="${act}"
 function card(id){
  const c=$('c-'+id),w=id==='water',mine=log.filter(e=>e.m===id),tk=mine.filter(e=>e.s),td=tk.filter(e=>today(e.t)),last=mine[0]&&today(mine[0].t)?mine[0]:null;
  const st=!ready?'':td.length&&!w?'t':last&&!last.s?'f':'';
- c.className='c '+st;
+ c.className='c '+st+(ask[id]?' q':'');
  let s='',b;
  if(ready)s=td.length>1||(w&&td.length)?`اليوم ${td.length===1?'مرة وحدة':td.length===2?'مرتين':td.length+(td.length<11?' مرات':' مرة')}، آخرها ${tm(td[0].t)}`:st==='t'?(last&&!last.s?`وسجلت "ما أخذته" ${tm(last.t)}`:''):tk[0]?`آخر مرة ${dayName(tk[0].t)} ${tm(tk[0].t)}`:'ما انسجل من قبل';
  if(ask[id]==='rm')b=`<p class="ask">تشيل ${esc(name[id])} من القائمة؟ سجله السابق يبقى.</p><div class="a">${btn(id,'rmyes','x','نعم، شيله')}${btn(id,'cancel','y','لا')}</div>`;
@@ -125,6 +125,13 @@ F.onsubmit=async ev=>{
  catch(e){say2('ما انضاف. تأكد من الإنترنت وجرب مرة ثانية.')}
  $('ok').disabled=false;$('ok').textContent='إضافة';
 };
+/* Display choices */
+const K=$('look'),mark=()=>K.querySelectorAll('input').forEach(i=>i.checked=look[i.name]===i.value);
+const keep=()=>{applyLook();try{localStorage.look=JSON.stringify(look)}catch(e){}};
+$('shape').onclick=()=>{mark();K.showModal();if(!$('v1').hidden)$('g0').scrollIntoView()};
+K.onchange=e=>{look[e.target.name]=e.target.value;keep()};
+$('ld').onclick=()=>K.close();
+$('lr').onclick=()=>{look={v:'cards',z:'2',h:'2',c:'auto'};keep();mark()};
 draw();pull();
 let cur=key(Date.now());
 setInterval(()=>{if(key(Date.now())!==cur){cur=key(Date.now());draw()}if(!document.hidden)pull()},20000);
