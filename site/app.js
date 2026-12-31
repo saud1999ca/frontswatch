@@ -12,26 +12,34 @@ let log=[],ready=false,timer;
 
 /* Server: writes go one at a time, in order, and are retried with the same id, so a retry never doubles an entry. */
 let queue=Promise.resolve(),pending=0,ver=0;
-async function call(method,body,ms=10000){
- const r=await fetch('/api/log',{method,headers:{'content-type':'application/json'},body:body&&JSON.stringify(body),keepalive:!!body,signal:AbortSignal.timeout(ms)});
+async function call(method,body,ms=10000,path='/api/log'){
+ const r=await fetch(path,{method,headers:{'content-type':'application/json'},body:body&&JSON.stringify(body),keepalive:!!body&&!body.img,signal:AbortSignal.timeout(ms)});
  if(r.status===401){location.reload();throw Error('login')}
  if(!r.ok)throw Error(r.status);return r.json();
 }
-function send(method,body){
+function send(method,body,path){
  pending++;ver++;
- const p=queue.then(async()=>{for(let i=0;;i++)try{return await call(method,body)}catch(e){if(i===2)throw e;await new Promise(r=>setTimeout(r,700*(i+1)))}});
+ const p=queue.then(async()=>{for(let i=0;;i++)try{return await call(method,body,body.img?30000:10000,path)}catch(e){if(i===2)throw e;await new Promise(r=>setTimeout(r,700*(i+1)))}});
  queue=p.catch(()=>{}).then(()=>{pending--;ver++;if(!pending)pull()});
  return p;
 }
 async function pull(){
  if(pending)return;const v=ver;
- try{const rows=await call('GET');if(v!==ver)return;
+ try{const [rows,own]=await Promise.all([call('GET'),call('GET',null,10000,'/api/meds')]);if(v!==ver)return;
+  setMeds(own);
   log=rows.filter(e=>name[e.m]&&Number.isFinite(e.t));ready=true;say('');draw()}
  catch(e){if(v!==ver)return;ready=false;say('ما قدرت أفتح السجل. تأكد من الإنترنت، وبحاول مرة ثانية.');draw()}
 }
 
-for(const [,a] of M)for(const [id,n] of a)name[id]=n;
-$('cards').innerHTML=M.map(([g,a],i)=>`<h2 id="g${i}">${g}</h2><div class="g">`+a.map(([id,n,e])=>`<section class="c" id="c-${id}"><div class="h"><img src="img/${id}.jpg?2" alt="" width="92" height="92"><div><h3>${n}</h3><small dir="auto">${e}</small><p class="s"></p></div></div><div class="b"></div></section>`).join('')+'</div>').join('');
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let meds=[],shape='',shots={};
+function build(){
+ for(const [,a] of M)for(const [id,n] of a)name[id]=n;
+ for(const u of meds)name[u.id]=u.n;
+ $('cards').innerHTML=M.map(([g,a],i)=>`<h2 id="g${i}">${g}</h2><div class="g">`+[...a.map(([id,n,e])=>[id,n,e,`img/${id}.jpg?2`]),...meds.filter(u=>!u.gone&&u.g===i).map(u=>[u.id,u.n,u.e,u.p?shots[u.id]||'/api/photo?id='+u.id:''])].map(([id,n,e,src])=>`<section class="c" id="c-${id}"><div class="h">${src?`<img src="${src}" alt="" width="92" height="92">`:'<span class="ph"><svg viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="4"/><path d="M12 8v8"/></svg></span>'}<div><h3>${esc(n)}</h3><small dir="auto">${esc(e)}</small><p class="s"></p></div></div><div class="b"></div></section>`).join('')+'</div>').join('');
+}
+function setMeds(l){const k=JSON.stringify(l);if(k!==shape){shape=k;meds=l;build()}}
+build();
 const say=t=>{$('msg').hidden=!t;$('msg').textContent=t};
 const btn=(m,act,cls,txt)=>`<button class="${cls}" data-m="${m}" data-a="${act}"${ready?'':' disabled'}>${txt}</button>`;
 function card(id){
@@ -40,10 +48,12 @@ function card(id){
  c.className='c '+st;
  let s='',b;
  if(ready)s=td.length>1||(w&&td.length)?`اليوم ${td.length===1?'مرة وحدة':td.length===2?'مرتين':td.length+(td.length<11?' مرات':' مرة')}، آخرها ${tm(td[0].t)}`:st==='t'?(last&&!last.s?`وسجلت "ما أخذته" ${tm(last.t)}`:''):tk[0]?`آخر مرة ${dayName(tk[0].t)} ${tm(tk[0].t)}`:'ما انسجل من قبل';
- if(ask[id])b=`<p class="ask">مسجل أنك أخذته ${dayName(tk[0].t)} ${tm(tk[0].t)}. أخذته مرة ثانية؟</p><div class="a">${btn(id,'yes','x','نعم، مرة ثانية')}${btn(id,'cancel','y','لا')}</div>`;
+ if(ask[id]==='rm')b=`<p class="ask">تشيل ${esc(name[id])} من القائمة؟ سجله السابق يبقى.</p><div class="a">${btn(id,'rmyes','x','نعم، شيله')}${btn(id,'cancel','y','لا')}</div>`;
+ else if(ask[id])b=`<p class="ask">مسجل أنك أخذته ${dayName(tk[0].t)} ${tm(tk[0].t)}. أخذته مرة ثانية؟</p><div class="a">${btn(id,'yes','x','نعم، مرة ثانية')}${btn(id,'cancel','y','لا')}</div>`;
  else if(st==='t')b=`<div class="a"><div class="done">${OK}أخذته ${tm(td[0].t)}</div>${btn(id,'undo','x','تراجع')}${btn(id,'take','x','جرعة ثانية')}</div>`;
  else if(st==='f')b=`<div class="a"><div class="done">${w?'ما شربت':'ما أخذته'} ${tm(last.t)}</div>${btn(id,'undo','x','تراجع')}${btn(id,'take','y',w?'شربت':'أخذته')}</div>`;
  else b=`<div class="a">${btn(id,'take','y',OK+(w?'شربت':'أخذته'))}${w&&td.length?btn(id,'undo','x','تراجع'):btn(id,'skip','x',w?'ما شربت':'ما أخذته')}</div>`;
+ if(id[0]==='u'&&meds.some(u=>u.id===id)&&!ask[id])b+=`<button class="rm" data-m="${id}" data-a="rm">شيل الدواء من القائمة</button>`;
  if(bad[id])b+=`<p class="err" role="alert">${bad[id]}</p>`;
  c.querySelector('.s').textContent=s;
  const box=c.querySelector('.b');if(box.dataset.h!==b){box.innerHTML=b;box.dataset.h=b}
@@ -55,15 +65,15 @@ function head(){
 function list(){
  let d='',h='';
  for(const e of log){const k=key(e.t),w=e.m==='water';if(k!==d){h+=(d?'</div>':'')+`<h2>${dayName(e.t)}</h2><div class="d">`;d=k}
-  h+=`<div class="r${e.s?'':' o'}"><i></i><b>${name[e.m]}</b><time>${e.s?(w?'شربت':'أخذته'):(w?'ما شربت':'ما أخذته')} ${tm(e.t)}</time><button data-d="${e.id.replace(/[^\w-]/g,'')}">حذف</button></div>`}
+  h+=`<div class="r${e.s?'':' o'}"><i></i><b>${esc(name[e.m])}</b><time>${e.s?(w?'شربت':'أخذته'):(w?'ما شربت':'ما أخذته')} ${tm(e.t)}</time><button data-d="${e.id.replace(/[^\w-]/g,'')}">حذف</button></div>`}
  $('list').innerHTML=h?h+'</div>':'<h2>السجل فاضي</h2><p>اضغط على أول دواء من صفحة اليوم.</p>';
 }
-function draw(){head();for(const id in name)card(id);if(!$('v2').hidden)list()}
+function draw(){head();for(const id in name)if($('c-'+id))card(id);if(!$('v2').hidden)list()}
 function toast(t){clearTimeout(timer);$('toast').textContent=t;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,5000)}
 
 function add(m,s){
  const t=Date.now(),e={id:t+'-'+Math.random().toString(36).slice(2,8),m,s,t};
- log=[e,...log];delete ask[m];delete bad[m];card(m);head();
+ log=[e,...log];delete ask[m];delete bad[m];draw();
  send('POST',e).catch(()=>{log=log.filter(x=>x.id!==e.id);bad[m]=`ما انحفظ تسجيل ${tm(t)}. تأكد من الإنترنت وشوف السجل قبل ما تضغط مرة ثانية.`;draw()});
 }
 function del(id){
@@ -79,6 +89,8 @@ document.addEventListener('click',ev=>{
  if(Date.now()-(lock[m]||0)<450)return;lock[m]=Date.now(); /* a shaky double tap counts once */
  if(a==='cancel'){delete ask[m];card(m)}
  else if(a==='undo'){const e=log.find(x=>x.m===m);if(e)del(e.id)}
+ else if(a==='rm'){ask[m]='rm';card(m)}
+ else if(a==='rmyes')remove(m);
  else if(a==='skip')add(m,0);
  else if(a==='yes')add(m,1);
  else{const l=log.find(x=>x.m===m&&x.s);if(m!=='water'&&l&&(today(l.t)||Date.now()-l.t<216e5)){ask[m]=1;card(m)}else add(m,1)}
@@ -86,6 +98,33 @@ document.addEventListener('click',ev=>{
 const show=n=>{$('v1').hidden=n!==1;$('v2').hidden=n!==2;$('b1').setAttribute('aria-pressed',n===1);$('b2').setAttribute('aria-pressed',n===2);if(n===2)list();scrollTo(0,0)};
 $('b1').onclick=()=>show(1);$('b2').onclick=()=>show(2);
 $('cp').onclick=async()=>{const x=[...log].reverse().map(e=>`${new Date(e.t).toLocaleDateString(L)} ${tm(e.t)} - ${name[e.m]}: ${e.s?'أخذه':'ما أخذه'}`).join('\n');try{await navigator.clipboard.writeText(x);toast('انتسخ السجل. الصقه في رسالة للطبيب.')}catch(e){toast('ما انتسخ. جرب مرة ثانية.')}};
+function remove(id){
+ delete ask[id];const old=meds;setMeds(meds.map(u=>u.id===id?{...u,gone:1}:u));draw();
+ send('DELETE',{id},'/api/meds').catch(()=>{setMeds(old);draw();toast('ما انشال الدواء. تأكد من الإنترنت وجرب مرة ثانية.')});
+}
+/* Add a medicine: the photo is shrunk on the phone before it is sent. */
+let shot='',reading=false;
+const D=$('dlg'),F=$('form'),say2=t=>{$('fe').hidden=!t;$('fe').textContent=t};
+const clear=()=>{F.reset();shot='';$('pv').hidden=true;$('pt').hidden=false;say2('')};
+$('new').onclick=()=>{if(!ready)return toast('انتظر لين يفتح السجل.');clear();D.showModal()};
+$('no').onclick=()=>D.close();
+$('ph').onchange=()=>{
+ const f=$('ph').files[0];if(!f)return;const u=URL.createObjectURL(f),im=new Image;reading=true;say2('');
+ im.onload=()=>{const k=Math.min(1,640/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);shot=c.toDataURL('image/jpeg',.8);$('pv').src=shot;$('pv').hidden=false;$('pt').hidden=true;URL.revokeObjectURL(u);reading=false};
+ im.onerror=()=>{reading=false;URL.revokeObjectURL(u);say2('ما قدرت أفتح الصورة. جرب صورة ثانية أو لقطة شاشة لها.')};
+ im.src=u;
+};
+F.onsubmit=async ev=>{
+ ev.preventDefault();if(reading)return say2('الصورة باقي تتجهز، ثواني.');
+ const n=$('fn').value.trim();if(!n)return say2('اكتب اسم الدواء.');
+ if(Object.keys(name).some(id=>$('c-'+id)&&name[id]===n))return say2('هذا الاسم موجود في القائمة. لو التركيز مختلف، اكتبه مع الاسم.');
+ const u={id:'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),n,e:$('fs').value.trim(),g:+F.elements.g.value},img=shot;
+ $('ok').disabled=true;$('ok').textContent='ينحفظ…';say2('');
+ try{await send('POST',{...u,img:img.split(',')[1]||''},'/api/meds');
+  if(img)shots[u.id]=img;setMeds([...meds.filter(x=>x.id!==u.id),{...u,gone:0,p:img?1:0}]);draw();D.close();$('c-'+u.id).scrollIntoView({block:'center'});toast('انضاف '+n)}
+ catch(e){say2('ما انضاف. تأكد من الإنترنت وجرب مرة ثانية.')}
+ $('ok').disabled=false;$('ok').textContent='إضافة';
+};
 draw();pull();
 let cur=key(Date.now());
 setInterval(()=>{if(key(Date.now())!==cur){cur=key(Date.now());draw()}if(!document.hidden)pull()},20000);

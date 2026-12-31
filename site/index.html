@@ -43,6 +43,14 @@ h3{margin:0;font-size:21px;line-height:1.3}.h small{display:block;text-align:rig
 .r{display:flex;align-items:center;gap:10px;background:var(--card);padding:10px 14px;border-bottom:1px solid var(--line)}
 .d{border-radius:20px;overflow:hidden}.r b{flex:1;font-weight:600}.r time{font-size:15px;white-space:nowrap}.r i{width:12px;height:12px;border-radius:50%;background:var(--go);flex:none}.r.o i{background:#e08a1e}.r button{min-height:44px;padding:4px 12px;font-size:14px;background:var(--bg)}
 #cp{width:100%;min-height:56px;background:var(--card);box-shadow:0 6px 18px #0b4a5726}
+#new{width:100%;min-height:58px;margin-top:12px;border:2px dashed var(--go);display:flex;align-items:center;justify-content:center;gap:8px;font-size:18px}
+.ph{width:92px;height:92px;border-radius:16px;background:var(--bg);color:var(--go);display:grid;place-items:center;flex:none}.ph svg{width:44px;height:44px}
+.rm{display:block;margin:8px auto 0;min-height:44px;padding:4px 12px;font-size:14px;font-weight:500;text-decoration:underline;opacity:.8}
+dialog{width:min(460px,calc(100% - 24px));max-height:92vh;overflow:auto;border:0;border-radius:26px;padding:20px;background:var(--card);color:var(--ink)}dialog::backdrop{background:#04161aaa}
+dialog h2{margin:0 0 12px;font-size:24px}dialog label{display:block;font-weight:600;margin-top:14px}dialog input[type=text]{width:100%;font:inherit;font-size:18px;min-height:54px;border:2px solid var(--line);border-radius:14px;background:var(--bg);color:inherit;padding:8px 14px;margin-top:4px}
+.pick{border:2px dashed var(--go);border-radius:18px;min-height:150px;display:grid!important;place-items:center;text-align:center;cursor:pointer;margin:0!important;padding:10px;position:relative}.pick:focus-within{outline:3px solid #ff9d2e}.pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.pick img{max-width:100%;max-height:190px;border-radius:12px}
+.k{display:flex;gap:8px;margin-top:14px}.k label{flex:1;margin:0;position:relative}.k input{position:absolute;opacity:0}.k span{display:grid;place-items:center;min-height:50px;border-radius:14px;border:2px solid var(--line)}.k input:checked+span{background:var(--deep);border-color:var(--deep);color:#fff}.k input:focus-visible+span{outline:3px solid #ff9d2e}
+.tip{background:var(--no);color:var(--noink);border-radius:14px;padding:10px 14px;margin:14px 0 0;font-size:15px}
 footer{text-align:center;color:var(--soft);font-size:15px;margin-top:26px}
 nav{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:8px 16px calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:10px;z-index:2}
 nav button{flex:1;max-width:260px;min-height:56px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--soft)}nav [aria-pressed=true]{background:var(--deep);color:#fff}
@@ -52,10 +60,18 @@ nav button{flex:1;max-width:260px;min-height:56px;display:flex;align-items:cente
 </head>
 <body>
 <header><div class="w"><div><h1>سجل أدويتي</h1><p id="day"></p></div><div id="n"><b>–</b>أخذتها اليوم</div></div></header>
-<main class="w top" id="v1"><div id="msg" role="status">جاري فتح السجل…</div><div id="jump"><a href="#g0">أدوية</a><a href="#g1">مكملات</a><a href="#g2">ماء</a></div><div id="cards"></div></main>
+<main class="w top" id="v1"><div id="msg" role="status">جاري فتح السجل…</div><div id="jump"><a href="#g0">أدوية</a><a href="#g1">مكملات</a><a href="#g2">ماء</a></div><button id="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>إضافة دواء جديد</button><div id="cards"></div></main>
 <main class="w top" id="v2" hidden><button id="cp">نسخ السجل للطبيب</button><div id="list"></div></main>
 <footer>الإسعاف 997 · استشارة وزارة الصحة 937</footer>
 <nav><button id="b1" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="4"/><path d="M12 8v8"/></svg>اليوم</button><button id="b2" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>السجل</button></nav>
+<dialog id="dlg" aria-labelledby="dt"><form id="form" novalidate><h2 id="dt">إضافة دواء</h2>
+<label class="pick"><span id="pt">اضغط هنا وصوّر العلبة<br>أو اختر صورة</span><img id="pv" alt="صورة الدواء" hidden><input id="ph" type="file" accept="image/*" aria-label="صورة الدواء"></label>
+<label for="fn">اسم الدواء</label><input id="fn" type="text" maxlength="60" autocomplete="off">
+<label for="fs">التركيز (اختياري)</label><input id="fs" type="text" maxlength="60" autocomplete="off" placeholder="مثل 50 mg">
+<div class="k"><label><input type="radio" name="g" value="0" checked><span>دواء</span></label><label><input type="radio" name="g" value="1"><span>مكمل</span></label></div>
+<p class="tip">قبل ما ياخذه، اسأل الصيدلي أو 937 هل يتعارض مع باقي أدويته.</p>
+<p class="err" id="fe" role="alert" hidden></p>
+<div class="a"><button class="y" id="ok">إضافة</button><button class="x" id="no" type="button">إلغاء</button></div></form></dialog>
 <div id="toast" role="status" hidden></div>
 <script src="app.js"></script>
 </body>

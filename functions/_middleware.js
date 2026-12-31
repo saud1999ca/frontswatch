@@ -23,6 +23,7 @@ async function signedIn(req, pin) {
 let tables = false;
 const setup = db => db.batch([
   db.prepare('CREATE TABLE IF NOT EXISTS log(id TEXT PRIMARY KEY, m TEXT NOT NULL, s INTEGER NOT NULL, t INTEGER NOT NULL)'),
+  db.prepare('CREATE TABLE IF NOT EXISTS meds(id TEXT PRIMARY KEY, n TEXT NOT NULL, e TEXT NOT NULL, g INTEGER NOT NULL, img TEXT NOT NULL, gone INTEGER NOT NULL DEFAULT 0, t INTEGER NOT NULL)'),
   db.prepare('CREATE TABLE IF NOT EXISTS tries(ip TEXT NOT NULL, t INTEGER NOT NULL)'),
 ]);
 // Arabic and Persian digits count as the same digits.
@@ -48,12 +49,30 @@ export async function onRequest({ request, env, next }) {
   }
   if (!(await signedIn(request, pin))) return url.pathname.startsWith('/api/') ? json({ error: 'login' }, 401) : login();
 
+  if (url.pathname === '/api/photo') {
+    const r = await env.DB.prepare('SELECT img FROM meds WHERE id=?').bind(url.searchParams.get('id') || '').first();
+    if (!r || !r.img) return json({ error: 'none' }, 404);
+    return new Response(Uint8Array.from(atob(r.img), c => c.charCodeAt(0)), { headers: { ...head, 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=2592000' } });
+  }
+  if (url.pathname === '/api/meds') {
+    // Removed medicines are still listed (gone = 1), so old log entries keep their name.
+    if (request.method === 'GET') return json((await env.DB.prepare("SELECT id,n,e,g,gone,img<>'' p FROM meds ORDER BY t").all()).results);
+    let b; try { b = await request.json(); } catch { return json({ error: 'bad' }, 400); }
+    if (!b || !/^u[a-z0-9]{5,28}$/.test(b.id || '')) return json({ error: 'bad' }, 400);
+    if (request.method === 'DELETE') { await env.DB.prepare('UPDATE meds SET gone=1 WHERE id=?').bind(b.id).run(); return json({ ok: 1 }); }
+    const n = String(b.n || '').trim(), e = String(b.e || '').trim(), img = String(b.img || '');
+    if (request.method === 'POST' && n && n.length <= 60 && e.length <= 60 && (b.g === 0 || b.g === 1) && img.length <= 400000 && /^(\/9j\/[A-Za-z0-9+/]+=*)?$/.test(img)) {
+      await env.DB.prepare('INSERT OR IGNORE INTO meds(id,n,e,g,img,t) VALUES(?,?,?,?,?,?)').bind(b.id, n, e, b.g, img, now).run();
+      return json({ ok: 1 });
+    }
+    return json({ error: 'bad' }, 400);
+  }
   if (url.pathname === '/api/log') {
     if (request.method === 'GET') return json((await env.DB.prepare('SELECT id,m,s,t FROM log ORDER BY t DESC LIMIT 1000').all()).results);
     let b; try { b = await request.json(); } catch { return json({ error: 'bad' }, 400); }
     if (!b || !/^[\w-]{5,40}$/.test(b.id || '')) return json({ error: 'bad' }, 400);
     if (request.method === 'DELETE') { await env.DB.prepare('DELETE FROM log WHERE id=?').bind(b.id).run(); return json({ ok: 1 }); }
-    if (request.method === 'POST' && /^[a-z]{2,20}$/.test(b.m || '') && (b.s === 0 || b.s === 1) && Number.isInteger(b.t)) {
+    if (request.method === 'POST' && /^[a-z0-9]{2,30}$/.test(b.m || '') && (b.s === 0 || b.s === 1) && Number.isInteger(b.t)) {
       await env.DB.prepare('INSERT OR IGNORE INTO log VALUES(?,?,?,?)').bind(b.id, b.m, b.s, b.t).run();
       return json({ ok: 1 });
     }
