@@ -45,15 +45,15 @@ const say=t=>{$('msg').hidden=!t;$('msg').textContent=t};
 const btn=(m,act,cls,txt)=>`<button class="${cls}" data-m="${m}" data-a="${act}"${ready?'':' disabled'}>${txt}</button>`;
 function card(id){
  const c=$('c-'+id),w=id==='water',mine=log.filter(e=>e.m===id),tk=mine.filter(e=>e.s),td=tk.filter(e=>today(e.t)),last=mine[0]&&today(mine[0].t)?mine[0]:null;
- const st=!ready?'':td.length&&!w?'t':last&&!last.s?'f':'';
+ const st=!ready?'':td.length?'t':last&&!last.s?'f':'';
  c.className='c '+st+(ask[id]?' q':'');
  let s='',b;
  if(ready)s=td.length>1||(w&&td.length)?`اليوم ${td.length===1?'مرة وحدة':td.length===2?'مرتين':td.length+(td.length<11?' مرات':' مرة')}، آخرها ${tm(td[0].t)}`:st==='t'?(last&&!last.s?`وسجلت "ما أخذته" ${tm(last.t)}`:''):tk[0]?`آخر مرة ${dayName(tk[0].t)} ${tm(tk[0].t)}`:'ما انسجل من قبل';
  if(ask[id]==='rm')b=`<p class="ask">تشيل ${esc(name[id])} من القائمة؟ سجله السابق يبقى.</p><div class="a">${btn(id,'rmyes','x','نعم، شيله')}${btn(id,'cancel','y','لا')}</div>`;
  else if(ask[id])b=`<p class="ask">مسجل أنك أخذته ${dayName(tk[0].t)} ${tm(tk[0].t)}. أخذته مرة ثانية؟</p><div class="a">${btn(id,'yes','x','نعم، مرة ثانية')}${btn(id,'cancel','y','لا')}</div>`;
- else if(st==='t')b=`<div class="a"><div class="done">${OK}أخذته ${tm(td[0].t)}</div>${btn(id,'undo','x','تراجع')}${btn(id,'take','x','جرعة ثانية')}</div>`;
+ else if(st==='t')b=`<div class="a"><div class="done">${OK}${w?'شربت':'أخذته'} ${tm(td[0].t)}</div>${w?btn(id,'take','x','شربت بعد')+btn(id,'undo','x','تراجع'):btn(id,'undo','x','تراجع')+btn(id,'take','x','جرعة ثانية')}</div>`;
  else if(st==='f')b=`<div class="a"><div class="done">${w?'ما شربت':'ما أخذته'} ${tm(last.t)}</div>${btn(id,'undo','x','تراجع')}${btn(id,'take','y',w?'شربت':'أخذته')}</div>`;
- else b=`<div class="a">${btn(id,'take','y',OK+(w?'شربت':'أخذته'))}${w&&td.length?btn(id,'undo','x','تراجع'):btn(id,'skip','x',w?'ما شربت':'ما أخذته')}</div>`;
+ else b=`<div class="a">${btn(id,'take','y',OK+(w?'شربت':'أخذته'))}${btn(id,'skip','x',w?'ما شربت':'ما أخذته')}</div>`;
  if(id[0]==='u'&&meds.some(u=>u.id===id)&&!ask[id])b+=`<button class="rm" data-m="${id}" data-a="rm">شيل الدواء من القائمة</button>`;
  if(bad[id])b+=`<p class="err" role="alert">${bad[id]}</p>`;
  c.querySelector('.s').textContent=s;
