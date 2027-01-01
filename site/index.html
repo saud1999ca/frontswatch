@@ -18,15 +18,15 @@ button{font:inherit;font-weight:600;color:inherit;border:0;background:none;curso
 button:active{transform:scale(.97)}button:disabled{opacity:.4}button:focus-visible,a:focus-visible{outline:3px solid #ff9d2e;outline-offset:2px}
 svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .w{max-width:1120px;margin:auto;padding-inline:16px}
-header{background:var(--deep);color:#fff;padding:22px 0 60px;border-radius:0 0 28px 28px}
-header .w{display:flex;justify-content:space-between;align-items:end;gap:12px}
-h1{margin:0;font-size:30px;line-height:1.25}header p{margin:2px 0 0;color:#c5e3e6}
-#n{text-align:center;line-height:1.1;font-size:14px;color:#c5e3e6;flex:none}#n b{display:block;font-size:40px;color:#fff}
-.top{margin-top:-38px}
+header{background:var(--deep);color:#fff;padding:10px 0}
+.bar{display:flex;align-items:center;gap:6px}.bar>div{flex:1}
+h1{margin:0;font-size:21px;line-height:1.3}header p{margin:0;color:#c5e3e6;font-size:14px;line-height:1.4}#n{white-space:nowrap}#n b{color:#fff}
+.bar button{display:flex;align-items:center;gap:5px;background:#ffffff24;color:#fff;min-height:44px;padding:4px 11px;font-size:14px;flex:none}.bar svg{width:19px;height:19px}
+.top{margin-top:12px}
 #msg{background:#fff3dc;color:#5c3600;border-radius:16px;padding:14px 16px;font-weight:600;margin-bottom:12px;box-shadow:0 4px 14px #0003}
-#jump{display:flex;gap:6px;background:var(--card);border-radius:18px;padding:6px;box-shadow:0 6px 18px #0b4a5726}
-#jump a{flex:1;text-align:center;text-decoration:none;color:var(--ink);font-weight:600;padding:11px 4px;border-radius:13px;background:var(--bg)}
-h2{font-size:21px;margin:26px 4px 10px;scroll-margin-top:12px}
+#jump{display:flex;gap:6px;margin-top:8px}
+#jump a{flex:1;text-align:center;text-decoration:none;color:#fff;font-weight:600;font-size:15px;line-height:28px;padding:8px 4px;border-radius:12px;background:#ffffff1a}
+h2{font-size:19px;margin:16px 4px 8px;scroll-margin-top:12px}
 .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px}
 .c{background:var(--card);border-radius:22px;padding:12px;box-shadow:0 2px 8px #0b4a571a}
 .h{display:flex;gap:14px;align-items:center}
@@ -46,7 +46,6 @@ h3{margin:0;font-size:21px;line-height:1.3}.h small{display:block;text-align:rig
 .r{display:flex;align-items:center;gap:10px;background:var(--card);padding:10px 14px;border-bottom:1px solid var(--line)}
 .d{border-radius:20px;overflow:hidden}.r b{flex:1;font-weight:600}.r time{font-size:15px;white-space:nowrap}.r i{width:12px;height:12px;border-radius:50%;background:var(--go);flex:none}.r.o i{background:#e08a1e}.r button{min-height:44px;padding:4px 12px;font-size:14px;background:var(--bg)}
 #cp{width:100%;min-height:56px;background:var(--card);box-shadow:0 6px 18px #0b4a5726}
-#new{width:100%;min-height:58px;margin-top:12px;border:2px dashed var(--go);display:flex;align-items:center;justify-content:center;gap:8px;font-size:18px}
 .ph{width:92px;height:92px;border-radius:16px;background:var(--bg);color:var(--go);display:grid;place-items:center;flex:none}.ph svg{width:44px;height:44px}
 .rm{display:block;margin:8px auto 0;min-height:44px;padding:4px 12px;font-size:14px;font-weight:500;text-decoration:underline;opacity:.8}
 dialog{width:min(460px,calc(100% - 24px));max-height:92vh;overflow:auto;border:0;border-radius:26px;padding:20px;background:var(--card);color:var(--ink)}dialog::backdrop{background:#04161aaa}
@@ -71,15 +70,14 @@ nav button{flex:1;max-width:260px;min-height:56px;display:flex;align-items:cente
 [data-v=rows] .h{flex:1 1 168px;gap:10px}[data-v=rows] .h img,[data-v=rows] .ph{width:calc(var(--im)*.62);height:calc(var(--im)*.62);max-width:30%;padding:2px;border-radius:10px}[data-v=rows] h3{font-size:17px}[data-v=rows] .h small,[data-v=rows] .s{font-size:12px;margin:0}
 [data-v=rows] #cards .a{margin:0;gap:6px}[data-v=rows] #cards .a button{font-size:14px;padding:4px 9px;min-height:max(44px,calc(var(--bh) - 12px));flex:none}[data-v=rows] #cards .a svg{display:none}
 [data-v=rows] #cards :is(.t,.f,.q) .b,[data-v=rows] #cards .b:has(.rm,.err){flex:1 0 100%;margin-top:6px}[data-v=rows] #cards .b:has(.rm) .a:not(:has(.done)) button{flex:1}
-#shape{display:flex;align-items:center;gap:6px;background:#ffffff24;color:#fff;min-height:44px;padding:6px 14px;margin-top:10px;font-size:15px}
 #look p{margin:10px 0 4px;font-weight:600}#look .k{margin:0}#look .k span{font-size:15px;padding:4px}#look .a{position:sticky;bottom:-20px;background:var(--card);padding:10px 0}
 #look{margin-bottom:12px;max-height:78vh}#look h2{font-size:20px;margin:0}#look .k span{min-height:44px}#look::backdrop{background:#04161a55}
 @media (prefers-reduced-motion:reduce){button:active{transform:none}}
 </style>
 </head>
 <body>
-<header><div class="w"><div><h1>سجل أدويتي</h1><p id="day"></p><button id="shape"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg>الشكل</button></div><div id="n"><b>–</b>أخذتها اليوم</div></div></header>
-<main class="w top" id="v1"><div id="msg" role="status">جاري فتح السجل…</div><div id="jump"><a href="#g0">أدوية</a><a href="#g1">مكملات</a><a href="#g2">ماء</a></div><button id="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>إضافة دواء جديد</button><div id="cards"></div></main>
+<header><div class="w"><div class="bar"><div><h1>سجل أدويتي</h1><p><span id="day"></span> · <span id="n">أخذت <b>–</b></span></p></div><button id="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>إضافة</button><button id="shape"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg>الشكل</button></div><div id="jump"><a href="#g0">أدوية</a><a href="#g1">مكملات</a><a href="#g2">ماء</a></div></div></header>
+<main class="w top" id="v1"><div id="msg" role="status">جاري فتح السجل…</div><div id="cards"></div></main>
 <main class="w top" id="v2" hidden><button id="cp">نسخ السجل للطبيب</button><div id="list"></div></main>
 <footer>الإسعاف 997 · استشارة وزارة الصحة 937</footer>
 <nav><button id="b1" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="4"/><path d="M12 8v8"/></svg>اليوم</button><button id="b2" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>السجل</button></nav>

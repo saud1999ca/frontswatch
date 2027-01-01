@@ -60,7 +60,7 @@ function card(id){
 }
 function head(){
  $('day').textContent=full(Date.now());
- $('n').firstChild.textContent=ready?new Set(log.filter(e=>e.s&&e.m!=='water'&&today(e.t)).map(e=>e.m)).size:'–';
+ $('n').querySelector('b').textContent=ready?new Set(log.filter(e=>e.s&&e.m!=='water'&&today(e.t)).map(e=>e.m)).size:'–';
 }
 function list(){
  let d='',h='';
@@ -95,7 +95,7 @@ document.addEventListener('click',ev=>{
  else if(a==='yes')add(m,1);
  else{const l=log.find(x=>x.m===m&&x.s);if(m!=='water'&&l&&(today(l.t)||Date.now()-l.t<216e5)){ask[m]=1;card(m)}else add(m,1)}
 });
-const show=n=>{$('v1').hidden=n!==1;$('v2').hidden=n!==2;$('b1').setAttribute('aria-pressed',n===1);$('b2').setAttribute('aria-pressed',n===2);if(n===2)list();scrollTo(0,0)};
+const show=n=>{$('v1').hidden=n!==1;$('v2').hidden=n!==2;$('jump').hidden=n!==1;$('new').hidden=n!==1;$('b1').setAttribute('aria-pressed',n===1);$('b2').setAttribute('aria-pressed',n===2);if(n===2)list();scrollTo(0,0)};
 $('b1').onclick=()=>show(1);$('b2').onclick=()=>show(2);
 $('cp').onclick=async()=>{const x=[...log].reverse().map(e=>`${new Date(e.t).toLocaleDateString(L)} ${tm(e.t)} - ${name[e.m]}: ${e.s?'أخذه':'ما أخذه'}`).join('\n');try{await navigator.clipboard.writeText(x);toast('انتسخ السجل. الصقه في رسالة للطبيب.')}catch(e){toast('ما انتسخ. جرب مرة ثانية.')}};
 function remove(id){
