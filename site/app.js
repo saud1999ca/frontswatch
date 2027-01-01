@@ -125,6 +125,12 @@ F.onsubmit=async ev=>{
  catch(e){say2('ما انضاف. تأكد من الإنترنت وجرب مرة ثانية.')}
  $('ok').disabled=false;$('ok').textContent='إضافة';
 };
+$('jump').onclick=e=>{const a=e.target.closest('a');if(a){e.preventDefault();document.getElementById(a.getAttribute('href').slice(1)).scrollIntoView()}};
+/* Direct link for a phone that should never be asked for the passcode */
+$('lk').onclick=async()=>{try{$('lu').value=(await call('GET',null,10000,'/api/link')).url;$('ls').hidden=!navigator.share;$('ld2').showModal()}catch(e){toast('ما طلع الرابط. جرب مرة ثانية.')}};
+$('ls').onclick=()=>navigator.share({url:$('lu').value}).catch(()=>{});
+$('lc').onclick=async()=>{try{await navigator.clipboard.writeText($('lu').value);$('ld2').close();toast('انتسخ الرابط. أرسله للوالد.')}catch(e){$('lu').select()}};
+$('lx').onclick=()=>$('ld2').close();
 /* Display choices */
 const K=$('look'),mark=()=>K.querySelectorAll('input').forEach(i=>i.checked=look[i.name]===i.value);
 const keep=()=>{applyLook();try{localStorage.look=JSON.stringify(look)}catch(e){}};

@@ -47,8 +47,17 @@ export async function onRequest({ request, env, next }) {
     const exp = now + YEAR * 1000;
     return new Response(null, { status: 303, headers: { ...head, location: '/', 'set-cookie': `s=${exp}.${await mac(pin, 'session:' + exp)}; Path=/; Max-Age=${YEAR}; HttpOnly; Secure; SameSite=Lax` } });
   }
+  // Direct link: /in/<key> opens the page with no passcode. The key comes from PIN, so changing PIN cancels old links.
+  const key = /^\/in\/([0-9a-f]{64})$/.exec(url.pathname);
+  if (key && same(key[1], await mac(pin, 'link'))) {
+    const r = await next(new Request(new URL('/', url), { headers: { accept: 'text/html' } })), exp = now + YEAR * 1000, res = new Response(r.body, r);
+    for (const k in head) res.headers.set(k, head[k]);
+    res.headers.append('set-cookie', `s=${exp}.${await mac(pin, 'session:' + exp)}; Path=/; Max-Age=${YEAR}; HttpOnly; Secure; SameSite=Lax`);
+    return res;
+  }
   if (!(await signedIn(request, pin))) return url.pathname.startsWith('/api/') ? json({ error: 'login' }, 401) : login();
 
+  if (url.pathname === '/api/link') return json({ url: url.origin + '/in/' + await mac(pin, 'link') });
   if (url.pathname === '/api/photo') {
     const r = await env.DB.prepare('SELECT img FROM meds WHERE id=?').bind(url.searchParams.get('id') || '').first();
     if (!r || !r.img) return json({ error: 'none' }, 404);
