@@ -25,18 +25,19 @@ function send(method,body,path){
 }
 async function pull(){
  if(pending)return;const v=ver;
- try{const [rows,own]=await Promise.all([call('GET'),call('GET',null,10000,'/api/meds')]);if(v!==ver)return;
+ try{const [rows,own]=await Promise.all([call('GET'),call('GET',null,10000,'/api/meds')]);if(v!==ver||dg)return;
   setMeds(own);
   log=rows.filter(e=>name[e.m]&&Number.isFinite(e.t));ready=true;say('');draw()}
  catch(e){if(v!==ver)return;ready=false;say('ما قدرت أفتح السجل. تأكد من الإنترنت، وبحاول مرة ثانية.');draw()}
 }
 
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let meds=[],shape='',shots={};
+let home={},meds=[],shape='',shots={};
 function build(){
  for(const [,a] of M)for(const [id,n] of a)name[id]=n;
  for(const u of meds)name[u.id]=u.n;
- $('cards').innerHTML=M.map(([g,a],i)=>`<h2 id="g${i}">${g}</h2><div class="g">`+[...a.map(([id,n,e])=>[id,n,e,`img/${id}.jpg?2`]),...meds.filter(u=>!u.gone&&u.g===i).map(u=>[u.id,u.n,u.e,u.p?shots[u.id]||'/api/photo?id='+u.id:''])].map(([id,n,e,src])=>`<section class="c" id="c-${id}"><div class="h">${src?`<img src="${src}" alt="" width="92" height="92">`:'<span class="ph"><svg viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="4"/><path d="M12 8v8"/></svg></span>'}<div><h3>${esc(n)}</h3><small dir="auto">${esc(e)}</small><p class="s"></p></div></div><div class="b"></div></section>`).join('')+'</div>').join('');
+ $('cards').innerHTML='<h2 id="grh" hidden>أخذتها آخر شي</h2><div class="g" id="gr"></div>'+M.map(([g,a],i)=>`<h2 id="g${i}">${g}</h2><div class="g" id="s${i}">`+[...a.map(([id,n,e])=>[id,n,e,`img/${id}.jpg?2`]),...meds.filter(u=>!u.gone&&u.g===i).map(u=>[u.id,u.n,u.e,u.p?shots[u.id]||'/api/photo?id='+u.id:''])].map(([id,n,e,src])=>`<section class="c" id="c-${id}"><div class="h">${src?`<img src="${src}" alt="" draggable="false" width="92" height="92">`:'<span class="ph"><svg viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="4"/><path d="M12 8v8"/></svg></span>'}<div><h3>${esc(n)}</h3><small dir="auto">${esc(e)}</small><p class="s"></p></div></div><div class="b"></div></section>`).join('')+'</div>').join('');
+ home={};for(let i=0;i<M.length;i++)for(const c of $('s'+i).children)home[c.id.slice(2)]=i;
 }
 function setMeds(l){const k=JSON.stringify(l);if(k!==shape){shape=k;meds=l;build()}}
 build();
@@ -68,12 +69,76 @@ function list(){
   h+=`<div class="r${e.s?'':' o'}"><i></i><b>${esc(name[e.m])}</b><time>${e.s?(w?'شربت':'أخذته'):(w?'ما شربت':'ما أخذته')} ${tm(e.t)}</time><button data-d="${e.id.replace(/[^\w-]/g,'')}">حذف</button></div>`}
  $('list').innerHTML=h?h+'</div>':'<h2>السجل فاضي</h2><p>اضغط على أول دواء من صفحة اليوم.</p>';
 }
-function draw(){head();for(const id in name)if($('c-'+id))card(id);if(!$('v2').hidden)list()}
-function toast(t){clearTimeout(timer);$('toast').textContent=t;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,5000)}
+function draw(){head();for(const id in name)if($('c-'+id))card(id);arrange();if(!$('v2').hidden)list()}
+function toast(t,undo){clearTimeout(timer);$('toast').textContent=t;if(undo){const b=document.createElement('button');b.textContent='تراجع';b.onclick=()=>{$('toast').hidden=true;del(undo)};$('toast').append(b)}$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,5000)}
+
+/* Order of the cards. Each phone keeps its own order; "latest on top" lifts what was taken in the last 24 hours. */
+let order=[],hold=0,freeze=0,dg=null,hp=null,pt=0;
+try{const o=JSON.parse(localStorage.order||'[]');if(Array.isArray(o))order=o}catch(e){}
+const zoom=()=>$('cards').currentCSSZoom||+getComputedStyle($('cards')).zoom||1;
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+function flip(fn,skip){
+ const a=[...document.querySelectorAll('.c')].filter(c=>c!==skip),r=a.map(c=>c.getBoundingClientRect()),z=zoom();fn();if(calm.matches)return;
+ a.forEach((c,i)=>{const n=c.getBoundingClientRect(),x=(r[i].left-n.left)/z,y=(r[i].top-n.top)/z;if((x||y)&&n.width)c.animate([{transform:`translate(${x}px,${y}px)`},{transform:'none'}],{duration:220,easing:'ease-out'})});
+}
+const rank=id=>{const i=order.indexOf(id);return i<0?1e6:i};
+const ids=box=>[...box.children].map(c=>c.id.slice(2));
+function arrange(){
+ if(dg||Date.now()<hold)return false;
+ const all=Object.keys(home),base=all.slice().sort((a,b)=>rank(a)-rank(b)),top=[],seen={};
+ if(ready&&look.r==='1')for(const e of log)if(e.s&&Date.now()-e.t<864e5&&!seen[e.m]&&e.m in home){seen[e.m]=1;top.push(e.m)}
+ const want=[['gr',top],...M.map((_,i)=>['s'+i,base.filter(id=>home[id]===i&&!seen[id])])];
+ if(want.every(([b,l])=>ids($(b)).join()===l.join()))return false;
+ flip(()=>{for(const [b,l] of want)$(b).append(...l.map(id=>$('c-'+id)));$('grh').hidden=!top.length});
+ freeze=Date.now()+450;return true;
+}
+function toggle(){$('rec').setAttribute('aria-checked',look.r==='1')}
+
+/* Press and hold a card (not its buttons), then drag it. */
+function place(){
+ const {c,x,y,ox,oy}=dg;c.style.transform='none';const r=c.getBoundingClientRect(),z=zoom();
+ c.style.transform=`translate(${(x-ox-r.left)/z}px,${(y-oy-r.top)/z}px) scale(1.04)`;
+}
+function lift(){
+ const {c,x,y}=hp;if(!ready)return;
+ if(c.parentNode.id==='gr'){hp=null;return toast('هذا القسم يترتب لحاله. طفّ "الأحدث فوق" عشان تحرك الدواء.')}
+ const r=c.getBoundingClientRect();dg={c,x,y,ox:x-r.left,oy:y-r.top,box:c.parentNode,cool:0};
+ c.classList.add('up');document.body.classList.add('drag');if(navigator.vibrate)navigator.vibrate(25);place();requestAnimationFrame(tick);
+}
+function tick(){
+ if(!dg)return;const {c,box,x,y}=dg,h=innerHeight,v=y<110?-(110-y)/8:y>h-150?(y-h+150)/8:0;
+ if(v)scrollBy(0,Math.max(-14,Math.min(14,v)));
+ const t=document.elementFromPoint(x,y)?.closest('.c');
+ if(t&&t!==c&&t.parentNode===box&&Date.now()>dg.cool){
+  dg.cool=Date.now()+260;const fwd=c.compareDocumentPosition(t)&Node.DOCUMENT_POSITION_FOLLOWING;
+  c.style.transform='none';flip(()=>fwd?t.after(c):t.before(c),c);
+ }
+ place();requestAnimationFrame(tick);
+}
+function drop(){
+ clearTimeout(pt);hp=null;if(!dg)return;const {c,box}=dg,now=ids(box),has=new Set(now);
+ const full=Object.keys(home).sort((a,b)=>rank(a)-rank(b));
+ order=full.map(id=>has.has(id)?now.shift():id);
+ try{localStorage.order=JSON.stringify(order)}catch(e){}
+ c.classList.remove('up');c.style.transform='';document.body.classList.remove('drag');dg=null;freeze=Date.now()+350;draw();
+}
+$('cards').addEventListener('pointerdown',e=>{
+ if(e.button||!e.isPrimary||dg||e.target.closest('button'))return;const c=e.target.closest('.c');if(!c)return;
+ hp={c,x:e.clientX,y:e.clientY};clearTimeout(pt);pt=setTimeout(lift,380);
+});
+document.addEventListener('pointermove',e=>{
+ if(dg){dg.x=e.clientX;dg.y=e.clientY}
+ else if(hp&&Math.hypot(e.clientX-hp.x,e.clientY-hp.y)>10){clearTimeout(pt);hp=null}
+});
+for(const n of['pointerup','pointercancel'])document.addEventListener(n,drop);
+document.addEventListener('touchmove',e=>{if(dg)e.preventDefault()},{passive:false});
+$('cards').addEventListener('contextmenu',e=>{if(e.target.closest('.c'))e.preventDefault()});
 
 function add(m,s){
  const t=Date.now(),e={id:t+'-'+Math.random().toString(36).slice(2,8),m,s,t};
- log=[e,...log];delete ask[m];delete bad[m];draw();
+ log=[e,...log];delete ask[m];delete bad[m];
+ if(look.r==='1'&&s){hold=Date.now()+600;setTimeout(()=>{if(arrange())toast(name[m]+' طلع فوق',e.id)},620)}
+ draw();
  send('POST',e).catch(()=>{log=log.filter(x=>x.id!==e.id);bad[m]=`ما انحفظ تسجيل ${tm(t)}. تأكد من الإنترنت وشوف السجل قبل ما تضغط مرة ثانية.`;draw()});
 }
 function del(id){
@@ -85,7 +150,7 @@ let lock={};
 document.addEventListener('click',ev=>{
  const b=ev.target.closest('button');if(!b)return;const {m,a,d}=b.dataset;
  if(d){if(b.dataset.ok)del(d);else{b.dataset.ok=1;b.textContent='أكد الحذف'}return}
- if(!m||!ready)return;
+ if(!m||!ready||Date.now()<freeze)return; /* cards just moved: a late tap could hit another medicine */
  if(Date.now()-(lock[m]||0)<450)return;lock[m]=Date.now(); /* a shaky double tap counts once */
  if(a==='cancel'){delete ask[m];card(m)}
  else if(a==='undo'){const e=log.find(x=>x.m===m);if(e)del(e.id)}
@@ -137,7 +202,10 @@ const keep=()=>{applyLook();try{localStorage.look=JSON.stringify(look)}catch(e){
 $('shape').onclick=()=>{mark();K.showModal();if(!$('v1').hidden)$('g0').scrollIntoView()};
 K.onchange=e=>{look[e.target.name]=e.target.value;keep()};
 $('ld').onclick=()=>K.close();
-$('lr').onclick=()=>{look={v:'cards',z:'2',h:'2',c:'auto'};keep();mark()};
+$('lr').onclick=()=>{look={v:'cards',z:'2',h:'2',c:'auto',r:look.r};keep();mark()};
+$('lo').onclick=()=>{order=[];try{localStorage.removeItem('order')}catch(e){}arrange();K.close();toast('رجع ترتيب الأدوية الأصلي')};
+$('rec').onclick=()=>{look.r=look.r==='1'?'0':'1';keep();toggle();arrange();toast(look.r==='1'?'اشتغل: اللي تاخذه يطلع فوق':'انطفى: كل دواء يرجع مكانه')};
+toggle();
 draw();pull();
 let cur=key(Date.now());
 setInterval(()=>{if(key(Date.now())!==cur){cur=key(Date.now());draw()}if(!document.hidden)pull()},20000);
