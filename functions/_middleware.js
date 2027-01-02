@@ -65,10 +65,12 @@ export async function onRequest({ request, env, next }) {
   }
   if (url.pathname === '/api/meds') {
     // Removed medicines are still listed (gone = 1), so old log entries keep their name.
+    // The page's built-in medicines get a row here, with an empty name, only once they are removed.
     if (request.method === 'GET') return json((await env.DB.prepare("SELECT id,n,e,g,gone,img<>'' p FROM meds ORDER BY t").all()).results);
     let b; try { b = await request.json(); } catch { return json({ error: 'bad' }, 400); }
-    if (!b || !/^u[a-z0-9]{5,28}$/.test(b.id || '')) return json({ error: 'bad' }, 400);
-    if (request.method === 'DELETE') { await env.DB.prepare('UPDATE meds SET gone=1 WHERE id=?').bind(b.id).run(); return json({ ok: 1 }); }
+    if (!b || !/^[a-z0-9]{2,30}$/.test(b.id || '')) return json({ error: 'bad' }, 400);
+    if (request.method === 'DELETE') { await env.DB.prepare("INSERT INTO meds(id,n,e,g,img,gone,t) VALUES(?,'','',0,'',1,?) ON CONFLICT(id) DO UPDATE SET gone=1").bind(b.id, now).run(); return json({ ok: 1 }); }
+    if (request.method === 'PUT') { await env.DB.prepare('UPDATE meds SET gone=0 WHERE id=?').bind(b.id).run(); return json({ ok: 1 }); }
     const n = String(b.n || '').trim(), e = String(b.e || '').trim(), img = String(b.img || '');
     if (request.method === 'POST' && n && n.length <= 60 && e.length <= 60 && (b.g === 0 || b.g === 1) && img.length <= 400000 && /^(\/9j\/[A-Za-z0-9+/]+=*)?$/.test(img)) {
       await env.DB.prepare('INSERT OR IGNORE INTO meds(id,n,e,g,img,t) VALUES(?,?,?,?,?,?)').bind(b.id, n, e, b.g, img, now).run();
